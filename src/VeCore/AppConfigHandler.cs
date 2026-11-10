@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Tomlyn;
 
 namespace VeCore;
@@ -39,26 +40,41 @@ public abstract class AppConfigHandler<TAppConfig, TAppInfo>
         }
     }
 
+    public static string FormatToml(string toml) =>
+        TomlFormat.SectionSpacingRegex()
+            .Replace(toml, $"{Environment.NewLine}{Environment.NewLine}[")
+            .Trim()
+            + Environment.NewLine;
+
     public TAppConfig Save(string filePath)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
 
-        string serialized = TomlSerializer.Serialize((TAppConfig)this)
-            .Replace("\n[", "\n\n[").Trim()
-            + Environment.NewLine;
-
-        File.WriteAllText(filePath, serialized);
+        string serialized = TomlSerializer.Serialize((TAppConfig)this);
+        File.WriteAllText(filePath, FormatToml(serialized));
         return (TAppConfig)this;
     }
 
     private static bool HasAllKeys(string tomlText) =>
         typeof(TAppConfig)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .SelectMany(section =>
-                section.PropertyType
-                    .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                    .Select(prop => prop.Name)
-                    .Prepend($"[{section.Name}]")
-            )
+            .SelectMany(prop =>
+            {
+                if (prop.PropertyType.IsClass && prop.PropertyType != typeof(string))
+                {
+                    return prop.PropertyType
+                        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                        .Select(subProp => subProp.Name)
+                        .Prepend($"[{prop.Name}]");
+                }
+
+                return [prop.Name];
+            })
             .All(token => tomlText.Contains(token, StringComparison.OrdinalIgnoreCase));
+}
+
+internal static partial class TomlFormat
+{
+    [GeneratedRegex(@"(\r?\n)+\[")]
+    public static partial Regex SectionSpacingRegex();
 }
