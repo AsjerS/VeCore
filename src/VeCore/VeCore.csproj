@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="TaskScheduler" Version="2.12.2" />
     <PackageReference Include="Tomlyn" Version="2.11.1" />
   </ItemGroup>
 
